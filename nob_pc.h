@@ -1,3 +1,29 @@
+/* nob_pc.h - v0.1.0 - Public Domain - https://github.com/isavegas/nob_pc.h
+
+    Addon to nob.h for querying pkg-config.
+
+    # Raylib speedrun
+    ```c
+      #define NOB_IMPLEMENTATION
+      #include "nob.h"
+      #define NOB_PC_IMPLEMENTATION
+      #include "nob_pc.h"
+
+      int main(int argc, char **argv) {
+          NOB_GO_REBUILD_URSELF(argc, argv);
+          Nob_Cmd cmd = {0};
+          nob_cc(&cmd);
+          nob_cc_flags(&cmd);
+          if (!nob_cmd_append_pc_cflags(&cmd, "raylib")) return 1;
+          nob_cc_inputs(&cmd, "src/game.c");
+          nob_cc_output(&cmd, "build/game");
+          if (!nob_cmd_append_pc_libs(&cmd, "raylib")) return 1;
+          if (!nob_cmd_run(&cmd)) return 1;
+          nob_cmd_free(cmd);
+      }
+    ```
+*/
+
 #ifndef NOB_PC_H
 #define NOB_PC_H
 // Prevent linking errors
