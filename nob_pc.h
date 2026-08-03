@@ -1,5 +1,7 @@
 #ifndef NOB_PC_H
 #define NOB_PC_H
+// Prevent linking errors
+#undef NOB_IMPLEMENTATION
 
 #include "nob.h"
 
@@ -42,8 +44,10 @@ NOBDEF int nob_cmd_append_pc_libs(Nob_Cmd *cmd, char *package);
 #endif // NOB_PC_H
 
 #ifdef NOB_PC_IMPLEMENTATION
+#undef NOB_PC_IMPLEMENTATION
 
-// TODO: Test on Windows
+// NOLINTBEGIN(misc-definitions-in-headers)
+// TODO: Test this on Windows
 NOBDEF int nob_cmd_run_capture(Nob_Cmd *cmd, char **out) {
   bool result = 1;
   Nob_String_Builder cmd_sb = {0};
@@ -57,29 +61,38 @@ NOBDEF int nob_cmd_run_capture(Nob_Cmd *cmd, char **out) {
 #else
   FILE *fd = popen(cmd_str, "r");
 #endif // _MSC || __MINGW32__
-  if (fd == NULL)
-    nob_return_defer(false);
 
   Nob_String_Builder sb = {0};
   char buffer[NOB_CAPTURE_BUFFER_SIZE] = {0};
+  if (fd == NULL)
+    // clang-tidy gets very unhappy if I initialize any variables nob_return_defer
+    nob_return_defer(false);
   while (fgets(buffer, sizeof(buffer), fd) != NULL) {
     nob_sb_append_cstr(&sb, buffer); // NOLINT(bugprone-suspicious-realloc-usage)
   }
   (*out) = (char*)nob_temp_sv_to_cstr(nob_sv_trim_right(nob_sb_to_sv(sb)));
+  nob_sb_free(sb);
 defer:
 #ifdef NOB_PC_LOG
   nob_log(NOB_INFO, "CMD: " SV_Fmt, SV_Arg(nob_sb_to_sv(cmd_sb)));
   nob_log(NOB_INFO, "OUTPUT: %s", *out);
 #endif
-  if (fd != NULL)
+  if (fd != NULL) {
+#if defined _MSC || defined __MINGW32__
+    _pclose(fd);
+#else
     pclose(fd);
+#endif // _MSC || __MINGW32__
+  }
   return result;
 }
 
 NOBDEF int nob_pc_found() {
   Nob_Cmd cmd = {0};
-  nob_cmd_append(&cmd, PKG_CONFIG_EXECUTABLE);
-  return nob_cmd_run(&cmd);
+  nob_cmd_append(&cmd, PKG_CONFIG_EXECUTABLE, "--version");
+  char* out = NULL;
+  int result = nob_cmd_run_capture(&cmd, &out);
+  return result;
 }
 
 NOBDEF int nob_pc_version(char **out) {
@@ -206,6 +219,7 @@ NOBDEF int nob_cmd_append_pc_libs_l(Nob_Cmd *cmd, char *package) {
   nob_cmd_append(cmd, out);
   return 1;
 }
+// NOLINTEND(misc-definitions-in-headers)
 
 #endif // NOB_PC_IMPLEMENTATION
 
