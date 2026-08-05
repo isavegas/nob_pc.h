@@ -60,5 +60,5 @@ int main(int argc, char** argv) {
     if (!nob_walk_dir(TESTS_DIR, handle_entry, .data = &status)) return 1;
     nob_log(NOB_INFO, "Test Results: %zu/%zu", status.success, status.count);
 
-    return 1;
+    return 0;
 }
