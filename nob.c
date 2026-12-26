@@ -13,14 +13,16 @@ const size_t build_dir_len = strlen(BUILD_DIR);
 bool run_test(const char* path) {
     bool result = true;
     Nob_Cmd cmd = {0};
-    nob_cc(&cmd);
-    nob_cc_inputs(&cmd, path);
     char* name = calloc(strlen(path) + build_dir_len, sizeof(char));
     if (name == NULL) {nob_log(NOB_ERROR, "calloc failed"); nob_return_defer(false);}
     memcpy(name, BUILD_DIR, build_dir_len);
     memcpy(name + build_dir_len, path, strlen(path) - 2);
+
+    nob_cc(&cmd);
     nob_cc_output(&cmd, name);
+    nob_cc_inputs(&cmd, path);
     nob_cc_flags(&cmd);
+
     if (!nob_cmd_run(&cmd)) {return false;}
 
     nob_log(NOB_INFO, "Running %s", name);
@@ -53,10 +55,17 @@ bool handle_entry(Nob_Walk_Entry entry) {
 
 int main(int argc, char** argv) {
     NOB_GO_REBUILD_URSELF(argc, argv);
+    // Only look at the bundled .pc files, never the system ones
+    setenv("PKG_CONFIG_LIBDIR", "pkgconfig", 1);
+    unsetenv("PKG_CONFIG_PATH");
+    // Don't filter system directories, which differ from machine to machine
+    setenv("PKG_CONFIG_ALLOW_SYSTEM_CFLAGS", "1", 1);
+    setenv("PKG_CONFIG_ALLOW_SYSTEM_LIBS", "1", 1);
 
     test_status_t status = {0};
-    const char *dir_path = "tests";
+    const char *dir_path = TESTS_DIR;
     nob_mkdir_if_not_exists(BUILD_DIR);
+    nob_mkdir_if_not_exists(BUILD_DIR"/"TESTS_DIR);
     if (!nob_walk_dir(TESTS_DIR, handle_entry, .data = &status)) return 1;
     nob_log(NOB_INFO, "Test Results: %zu/%zu", status.success, status.count);
 
